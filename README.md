@@ -35,3 +35,7 @@ GitHub Pages serves `index.html` from the `main` branch. A push to `main` update
 ## Questions
 
 Email support+submissions@canceridc.dev about contributing data to IDC.
+
+## License
+
+[Apache License 2.0](LICENSE)
