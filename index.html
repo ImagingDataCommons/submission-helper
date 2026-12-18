@@ -26,6 +26,9 @@ a:hover{color:var(--accent)}
 .top{background:var(--band);color:#fff;padding-block:clamp(18px,2.4vw,30px)}
 h1{font:700 clamp(28px,3.2vw,40px)/1.05 'Red Hat Display',system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
 .lede{font-size:17px;max-width:60ch;margin:0;color:#dde4f5}
+.src{font-size:15px;margin:8px 0 0;color:#b8c4e3}
+.src a{color:#fff;font-weight:600}
+.src a:hover{color:#ffd1e1}
 .report{margin:16px 0 0;font-size:15px;color:var(--muted)}
 .report a{color:var(--ink);font-weight:600;white-space:nowrap}
 .fit{margin-top:16px}
@@ -183,6 +186,7 @@ li.end .a{font-size:14px;font-weight:600}
 <div class="wrap">
 <h1>IDC submission helper</h1>
 <p class="lede">Answer up to four questions to see how your data can come into NCI Imaging Data Commons (IDC), and what to send IDC first.</p>
+<p class="src">Follows the <a href="https://learn.canceridc.dev/contributing-data">Contributing data</a> pages of the IDC documentation.</p>
 </div>
 </header>
 <main class="wrap">
@@ -197,7 +201,7 @@ li.end .a{font-size:14px;font-weight:600}
 <section class="draft" id="draft" hidden></section>
 </div>
 </main>
-<footer class="wrap foot">Follows the <a href="https://learn.canceridc.dev/contributing-data">Contributing data</a> pages of the IDC documentation. Questions about contributing: <a href="mailto:support+submissions@canceridc.dev">support+submissions@canceridc.dev</a>. <a href="https://github.com/ImagingDataCommons/submission-helper">Source on GitHub</a>.</footer>
+<footer class="wrap foot">Questions about contributing: <a href="mailto:support+submissions@canceridc.dev">support+submissions@canceridc.dev</a>. <a href="https://github.com/ImagingDataCommons/submission-helper">Source on GitHub</a>.</footer>
 <script>
 {
 const DOCS = 'https://learn.canceridc.dev/contributing-data/';
