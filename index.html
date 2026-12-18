@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDC submission helper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm intake form for researchers, plain and exact
+   IDEA a routing slip: each answer stamps a station on the way to the right desk
+   PICTURE the form itself, with the live route of answers beside it
+   COLOUR white ground, oxford blue band and route line, magenta for the route reached
+   TYPE Red Hat Display 700 + Red Hat Text
+   LAYOUT laptop: route column left, question card right; phone: answer chips above the card */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0b1f4b,#e9edf7);--muted:light-dark(#4a5677,#a9b4d0);--line:light-dark(#d3d9e6,#26345e);--panel:light-dark(#f4f6fb,#0d1834);--sel:light-dark(#e6ecf9,#17264f);--route:light-dark(#0b1f4b,#8ea6ff);--accent:light-dark(#c80e55,#ff5c93);--band:#0b1f4b}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Red Hat Text',system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--accent)}
+.wrap{max-width:1440px;margin:0 auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--band);color:#fff;padding-block:clamp(18px,2.4vw,30px)}
+h1{font:700 clamp(28px,3.2vw,40px)/1.05 'Red Hat Display',system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.lede{font-size:17px;max-width:60ch;margin:0;color:#dde4f5}
+.report{margin:16px 0 0;font-size:15px;color:var(--muted)}
+.report a{color:var(--ink);font-weight:600;white-space:nowrap}
+.fit{margin-top:16px}
+.fit a{color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,250px) minmax(0,820px);gap:44px;align-items:start;margin-block:20px 40px}
+.grid.out{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px}
+.grid.end{grid-template-columns:minmax(0,820px);gap:20px}
+.grid.out #card{grid-column:1;grid-row:2}
+.grid.out .form{grid-column:2;grid-row:2}
+.grid.out .preview{grid-column:3;grid-row:2}
+.grid.out .card{padding:24px}
+.grid.out .card h2{font-size:clamp(24px,2vw,30px);margin-bottom:16px}
+.grid.out .lead{font-size:16.5px}
+.grid.out .route,.grid.end .route{position:static;grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.grid.out .route h2,.grid.end .route h2{margin:0 6px 0 0}
+.grid.out .dot,.grid.end .dot,.grid.out .q,.grid.end .q{display:none}
+.grid.out #stations,.grid.end #stations{display:flex;flex-wrap:wrap;gap:8px}
+.grid.out #stations li,.grid.end #stations li{padding:0}
+.grid.out #stations li::before,.grid.end #stations li::before{display:none}
+.grid.out .st,.grid.end .st{margin:0;padding:7px 12px;border:1px solid var(--line);border-radius:999px}
+.grid.out .st .a,.grid.end .st .a{font-size:14px;font-weight:500}
+.grid.out li.end .st,.grid.end li.end .st{border-color:var(--accent)}
+.grid.out li.end .a,.grid.end li.end .a{font-size:14px;font-weight:600}
+@media (min-width:1181px){.grid.out .mail{display:none}}
+.route{position:sticky;top:16px}
+.route h2{font-size:14px;font-weight:600;color:var(--muted);margin:6px 0 14px}
+#stations{list-style:none;margin:0;padding:0}
+#stations li{position:relative;padding:0 0 20px 30px}
+#stations li::before{content:'';position:absolute;left:7px;top:10px;bottom:-10px;width:2px;background:var(--route)}
+#stations li:last-child::before{display:none}
+#stations li.now::before,#stations li.end::before{display:none}
+.dot{position:absolute;left:0;top:3px;width:16px;height:16px;border-radius:50%;background:var(--route);border:2px solid var(--route)}
+li.now .dot{background:var(--bg)}
+li.end .dot{background:var(--accent);border-color:var(--accent)}
+.st{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:2px 6px;margin:-2px -6px;border-radius:6px;cursor:pointer}
+.st:hover .a{text-decoration:underline;text-underline-offset:3px}
+.st:focus-visible,.opt:focus-visible,.btn:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.q{display:block;font-size:13px;color:var(--muted)}
+.a{display:block;font-weight:600;font-size:15px;line-height:1.35}
+li.now .a{font-weight:500;color:var(--muted)}
+li.end .a{color:var(--accent);font-size:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:clamp(20px,3vw,36px);background:var(--bg)}
+.card.in{animation:rise .22s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.card.in{animation:none}}
+.step{font-size:14px;font-weight:500;color:var(--muted);margin:0 0 8px}
+.step.res{color:var(--accent);font-weight:600}
+.card h2{font:700 clamp(26px,3vw,34px)/1.1 'Red Hat Display',system-ui,sans-serif;letter-spacing:-.015em;margin:0 0 22px;text-wrap:balance;outline:none}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:14px;align-items:flex-start;width:100%;min-height:52px;text-align:left;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;cursor:pointer}
+.opt:hover{border-color:var(--route)}
+.opt .r{flex:none;width:20px;height:20px;margin-top:2px;border-radius:50%;border:2px solid var(--route)}
+.opt.sel{border-color:var(--route);background:var(--sel)}
+.opt.sel .r{background:var(--route);box-shadow:inset 0 0 0 3px var(--sel)}
+.opt b{display:block;font-weight:600}
+.opt small{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.opt small.was{font-size:13px;font-style:italic}
+.nw{white-space:nowrap}
+.why{margin:22px 0 0;font-size:15px;color:var(--muted);max-width:64ch}
+.why strong{color:var(--ink);font-weight:600}
+.note h3,.mail h3,.more h3{font-size:16px;font-weight:600;margin:0 0 6px}
+.note p{margin:0 0 8px}
+.note p:last-child{margin-bottom:0}
+.nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.btn{font:600 15px/1 'Red Hat Text',system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--route)}
+.body p{max-width:66ch;margin:0 0 14px}
+.lead{font-size:18px}
+.steps{margin:6px 0 18px;padding-left:22px;max-width:64ch}
+.steps li{margin-bottom:6px;padding-left:4px}
+.steps li::marker{font-weight:600;color:var(--route)}
+.note{border:1px solid var(--line);border-left-width:1px;border-radius:10px;padding:16px 18px;margin:18px 0;background:var(--panel);max-width:70ch}
+.note.warn{border-color:var(--accent)}
+.alerts{margin:18px 0 0;border:1px solid var(--accent);border-left:6px solid var(--accent);border-radius:10px;padding:16px 20px;background:light-dark(#fdf0f5,#2a0f1d)}
+.alerts[hidden]{display:none}
+.alerts .al+.al{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.alerts h2{font:700 19px/1.25 'Red Hat Display',system-ui,sans-serif;margin:0 0 6px;color:var(--accent)}
+.alerts p{margin:0 0 6px;max-width:110ch}
+.alerts p:last-child{margin-bottom:0}
+.more{margin-top:24px}
+.more ul{margin:0;padding-left:20px}
+.more li{margin-bottom:4px}
+.mail{margin-top:28px;border-top:1px solid var(--line);padding-top:22px}
+.mail dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:10px 0 12px}
+.mail dt{color:var(--muted)}
+.mail dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.small{font-size:14px;color:var(--muted);margin:0}
+.foot{padding-block:0 40px;font-size:14px;color:var(--muted)}
+.draft{display:contents}
+.draft[hidden]{display:none}
+.draft h2{font:700 22px/1.15 'Red Hat Display',system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 8px}
+.preview{position:sticky;top:16px;max-height:calc(100vh - 32px);display:flex;flex-direction:column}
+.f{margin:18px 0 0}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.lab{display:block;font-weight:600;margin-bottom:6px;padding:0}
+.help{display:block;font-weight:400;font-size:14px;color:var(--muted)}
+input[type=text],textarea{width:100%;font:16px/1.4 'Red Hat Text',system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+textarea{resize:vertical}
+input[type=text]:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(--route) 35%,transparent);border-color:var(--route)}
+.ch{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+.ch input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--route)}
+.ch input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.more{display:block;margin-top:8px}
+.more[hidden]{display:none}
+.tips:empty{display:none}
+.tip{margin:8px 0 0;font-size:14px;padding:10px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--line);max-width:62ch}
+.tip.warn{border-color:var(--accent)}
+.ms{position:relative}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chips:empty{display:none}
+.chip{display:inline-flex;align-items:center;gap:8px;font:500 14px/1.2 'Red Hat Text',system-ui,sans-serif;min-height:34px;padding:4px 10px 4px 12px;border:1px solid var(--route);border-radius:999px;background:var(--sel);color:var(--ink);cursor:pointer}
+.chip span{font-size:17px;line-height:1;color:var(--muted)}
+.chip:hover span{color:var(--accent)}
+.chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.msl{position:absolute;left:0;right:0;top:100%;z-index:5;margin-top:4px;max-height:300px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(11,31,75,.18);padding:4px 12px}
+.msl .ch{min-height:36px}
+.msl .ch[hidden]{display:none}
+.msn{margin:8px 0;font-size:14px;color:var(--muted)}
+.msl .oth{border-top:1px solid var(--line);font-weight:600}
+.mailbox{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-top:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.mrow{display:flex;gap:12px;align-items:center;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line)}
+.mrow .k{flex:none;width:58px;color:var(--muted);font-size:14px}
+.mrow .v{flex:1;font-weight:600;overflow-wrap:anywhere}
+.mini{flex:none;font:600 13px/1 'Red Hat Text',system-ui,sans-serif;padding:0 12px;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.mini:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#d-body{flex:1 1 auto;min-height:140px;overflow:auto;margin:0;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:14.5px/1.6 'Red Hat Text',system-ui,sans-serif;color:var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 10px}
+.btn.primary{background:var(--route);border-color:var(--route);color:var(--bg)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.form .btn{margin-top:28px}
+@media (max-width:1180px){
+.grid.out{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.out .form{grid-column:1;grid-row:3}
+.grid.out .preview{grid-column:2;grid-row:2 / span 2}
+}
+@media (max-width:860px){
+.grid,.grid.out,.grid.end{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:18px}
+.grid.out #card,.grid.out .form,.grid.out .preview{grid-column:auto;grid-row:auto}
+.preview{position:static;max-height:none}
+.route{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.route h2,.route .dot,.route .q,#stations li.now{display:none}
+.route.empty{display:none}
+#stations{display:flex;flex-wrap:wrap;gap:8px}
+#stations li{padding:0}
+#stations li::before{display:none}
+.st{margin:0;padding:7px 12px;border:1px solid var(--line);border-radius:999px}
+.st .a{font-size:14px;font-weight:500}
+li.end .st{border-color:var(--accent)}
+li.end .a{font-size:14px;font-weight:600}
+}
+</style>
+</head>
+<body>
+<header class="top">
+<div class="wrap">
+<h1>IDC submission helper</h1>
+<p class="lede">Answer up to four questions to see how your data can come into NCI Imaging Data Commons (IDC), and what to send IDC first.</p>
+</div>
+</header>
+<main class="wrap">
+<section class="alerts" id="alerts" role="region" aria-label="Important for your route" aria-live="polite" hidden></section>
+<p class="report">Your situation does not fit the questions below? Email <a href="mailto:support+submissions@canceridc.dev">support+submissions@canceridc.dev</a> directly and describe your data. Found an error or identifying information in data already in IDC? Email <a href="mailto:support@canceridc.dev">support@canceridc.dev</a>.</p>
+<div class="grid" id="grid">
+<nav class="route" id="route" aria-label="Your answers so far">
+<h2>Your route</h2>
+<ol id="stations"></ol>
+</nav>
+<section class="card" id="card" aria-live="polite"></section>
+<section class="draft" id="draft" hidden></section>
+</div>
+</main>
+<footer class="wrap foot">Follows the <a href="https://learn.canceridc.dev/contributing-data">Contributing data</a> pages of the IDC documentation. Questions about contributing: <a href="mailto:support+submissions@canceridc.dev">support+submissions@canceridc.dev</a>. <a href="https://github.com/ImagingDataCommons/submission-helper">Source on GitHub</a>.</footer>
+<script>
+{
+const DOCS = 'https://learn.canceridc.dev/contributing-data/';
+const L = {
+  annot: ['Annotating images in IDC', DOCS + 'annotating-images-in-idc'],
+  dicom: ['Preparing data in DICOM', DOCS + 'preparing-data-in-dicom'],
+  dicomReq: ['Requirements: DICOM format', DOCS + 'requirements#dicom-format'],
+  req: ['Requirements', DOCS + 'requirements'],
+  deid: ['Requirements: De-identification', DOCS + 'requirements#de-identification'],
+  pub: ['Requirements: Public access and license', DOCS + 'requirements#public-access-and-license'],
+  value: ['Requirements: Evidence of value', DOCS + 'requirements#evidence-of-value'],
+  proc: ['Contribution process', DOCS + 'contribution-process'],
+  clin: ['Contribution process: Clinical data', DOCS + 'contribution-process#clinical-data'],
+  tcia: ['The Cancer Imaging Archive (TCIA)', 'https://www.cancerimagingarchive.net/'],
+  viaTcia: ['Contributing data: Through TCIA', DOCS + '#through-tcia'],
+  suggest: ['Contributing data: Suggest an existing dataset', DOCS + '#suggest-an-existing-dataset'],
+  overview: ['Contributing data', 'https://learn.canceridc.dev/contributing-data']
+};
+const SUBMIT = 'support+submissions@canceridc.dev';
+
+const Q = {
+  q1: { n: 1, title: 'What would you like to do?',
+    why: 'Contributing your own data and suggesting someone else’s dataset follow different steps.',
+    opts: [
+      { k: 'c', label: 'Contribute data that I or my team produced', short: 'Contribute our data', next: 'q2' },
+      { k: 's', label: 'Suggest a public dataset made by others', short: 'Suggest a dataset', out: 'suggest' }
+    ] },
+  q2: { n: 2, title: 'What is the data?',
+    why: 'IDC links results to the images in IDC that they describe. New images need their de-identification reviewed.',
+    opts: [
+      { k: 'n', label: 'Images that are not in IDC yet', hint: 'With or without annotations', short: 'New images', next: 'q3' },
+      { k: 'r', label: 'Annotations or analysis results for images already in IDC', short: 'Results for images in IDC', next: 'q4' }
+    ] },
+  q3: { n: 3, title: 'What kind of images are they?',
+    why: 'IDC does not de-identify images. TCIA de-identifies radiology, and pathology slides that the submitter cannot de-identify. Radiology must be in DICOM: once converted to another format, it has lost metadata that cannot be recovered.',
+    opts: [
+      { k: 'r', label: 'Radiology in DICOM', hint: 'Such as CT, MR, PET, X-ray or ultrasound', short: 'Radiology in DICOM', out: 'tcia' },
+      { k: 'rx', label: 'Radiology in another format', hint: 'Such as NIfTI, NRRD, PNG or JPEG', short: 'Radiology not in DICOM', out: 'none' },
+      { k: 'pc', label: 'Pathology slides that we can <span class="nw">de-identify</span>, or that are <span class="nw">de-identified</span> already', short: 'Pathology, we can de-identify', next: 'q4' },
+      { k: 'pt', label: 'Pathology slides that we cannot <span class="nw">de-identify</span>', short: 'Pathology, we cannot de-identify', out: 'tcia' },
+      { k: 'o', label: 'Other kinds of images', short: 'Other images', out: 'talk' }
+    ] },
+  q4: { n: 4, title: 'Can the data be public, to anyone, as soon as IDC releases it?',
+    why: 'IDC hosts only public data. It does not support restricted access or embargoes: data in IDC is open to everyone from the day it is released.',
+    opts: [
+      { k: 'y', label: 'Yes', short: 'Public on release', out: 'direct' },
+      { k: 'p', label: 'Not until our paper is published', short: 'Public after our paper', out: 'direct' },
+      { k: 'n', label: 'No, access must be restricted', hint: 'For example by registration, approval or a data use agreement', short: 'Access restricted', out: 'none' }
+    ] }
+};
+
+const NEXT_DIRECT = [
+  'Send IDC the first email below.',
+  'If IDC finds it promising, it sends you a template to describe the dataset, and decides from that description.',
+  'Only then come upload, conversion to DICOM and your review of the result.',
+  'IDC assigns a DOI and includes the data in a future IDC data release. IDC does not commit to a date.'
+];
+
+const OUT = {
+  derived: { name: 'Direct: derived data', title: 'Contribute your results directly to IDC',
+    body: ['Annotations and analysis results for images already in IDC go directly to IDC, not through TCIA. The process is simpler, conversion to DICOM is more straightforward, and your results are likely to be available sooner.'],
+    steps: NEXT_DIRECT,
+    links: ['annot', 'dicom', 'req', 'proc'],
+    subject: 'IDC contribution: results for images in IDC – [short title]' },
+  new: { name: 'Direct: new collection', title: 'Propose your collection directly to IDC',
+    body: ['IDC prioritizes NCI-funded driving projects and selected initiatives. Other strong datasets are reviewed case by case, without a guarantee of acceptance.'],
+    steps: [NEXT_DIRECT[0], NEXT_DIRECT[1], 'You also send documentation of how the slides were de-identified.', NEXT_DIRECT[2], NEXT_DIRECT[3]],
+    links: ['deid', 'clin', 'dicom', 'proc'],
+    subject: 'IDC contribution: new collection – [short title]' },
+  tcia: { name: 'Through TCIA', title: 'Submit your collection through TCIA',
+    body: ['Submit your collection through <a href="' + L.tcia[1] + '">The Cancer Imaging Archive (TCIA)</a>. TCIA works with submitters to de-identify, curate and publish collections, and assigns each a DOI. IDC distributes the public DICOM collections that TCIA publishes, so your images reach IDC users this way. Contact TCIA for its submission process.'],
+    after: ['Planning annotations or analysis results for these images? Once the images are in IDC, contribute the results directly to IDC, and read <a href="' + L.annot[1] + '">Annotating images in IDC</a> before you start.',
+      'If your project is an NCI-funded driving project or a selected initiative, contact IDC first at ' + SUBMIT + '.'],
+    links: ['tcia', 'viaTcia', 'annot'] },
+  suggest: { name: 'Suggest a dataset', title: 'Suggest the dataset to IDC',
+    body: ['IDC identifies existing public datasets and converts them to DICOM itself. It considers only datasets with a permissive license and evidence of value, and it decides which suggestions to take on. If IDC selects the dataset, it tries to reach the original authors and invites them to take part.'],
+    links: ['suggest', 'pub', 'value'],
+    subject: 'IDC suggestion: existing dataset – [name or DOI]' },
+  talk: { name: 'Talk to IDC first', title: 'Talk to IDC first',
+    body: ['Describe your situation to IDC before you go further. It does not fit one of the standard routes, and IDC can tell you whether and how the data can come in.'],
+    links: ['overview', 'req'],
+    subject: 'IDC contribution question: [short title]' },
+  none: { name: 'Not eligible', title: 'IDC cannot host this data',
+    body: ['IDC hosts only public data, open to anyone without registration, approval or a data use agreement, and it does not support restricted access or embargoes. If the data can be made public later, IDC would be glad to hear from you.'],
+    links: ['pub'] },
+  noneDicom: { name: 'Not eligible', title: 'IDC cannot take these images',
+    body: ['IDC cannot take radiology images that are not in DICOM. Converting them back to DICOM is difficult, because the original DICOM metadata was lost when they were converted.',
+      'If you still have the original DICOM files, change your last answer to “Radiology in DICOM”.',
+      'Otherwise, consider <a href="' + L.tcia[1] + '">TCIA</a>, which accepts and distributes data that is not in DICOM. IDC does not host such data.'],
+    links: ['tcia', 'dicomReq'] }
+};
+
+const NOTES = {
+  p: { title: 'Public only once your paper is out', warn: true, paras: [
+    'IDC does not support embargoes: data in IDC is public from the day it is released.',
+    'If you plan a paper about the dataset, we strongly encourage you to post a preprint, which the dataset page can reference. If the data can be public once the preprint is out, IDC can go ahead then.',
+    'If the data must wait for the paper, deposit it on Zenodo, under embargo or with access for the journal’s reviewers, organized as IDC advises so that it can be accepted as is. IDC ingests it once the record is public and a preprint or the paper describes the dataset. Until then, IDC can answer questions and check your sample; the full review starts once the data is public.'] },
+  pt: { title: 'Pathology slides through TCIA', paras: [
+    'TCIA may publish your slides in their original format rather than DICOM. IDC can then convert TCIA’s public release to DICOM and add it to IDC.'] }
+};
+
+const stationsEl = document.getElementById('stations');
+const routeEl = document.getElementById('route');
+const card = document.getElementById('card');
+const gridEl = document.getElementById('grid');
+let ans = [];
+let prev = {};
+let acted = false;
+
+const optOf = a => Q[a.q].opts.find(o => o.k === a.k);
+const keyOf = q => (ans.find(a => a.q === q) || {}).k;
+
+function walk(keys) {
+  const res = [];
+  let q = 'q1';
+  for (const k of keys) {
+    if (!q) break;
+    const o = Q[q].opts.find(o => o.k === k);
+    if (!o) break;
+    res.push({ q, k });
+    q = o.next || null;
+  }
+  return res;
+}
+
+function where() {
+  let q = 'q1';
+  for (const a of ans) {
+    const o = optOf(a);
+    if (!o.next) return { out: o.out === 'direct' ? (keyOf('q2') === 'r' ? 'derived' : 'new') : (o.out === 'none' && a.q === 'q3' ? 'noneDicom' : o.out) };
+    q = o.next;
+  }
+  return { q };
+}
+
+function read() {
+  let h = '';
+  try { h = decodeURIComponent(location.hash.slice(1)); } catch (err) { h = ''; }
+  ans = h.startsWith('a-') ? walk(h.slice(2).split('-')) : [];
+}
+
+function go() {
+  const h = ans.length ? 'a-' + ans.map(a => a.k).join('-') : 'start';
+  if (location.hash.slice(1) !== h) location.hash = h; else render();
+}
+
+function link(id) { return '<li><a href="' + L[id][1] + '">' + L[id][0] + '</a></li>'; }
+
+function note(n) {
+  return '<div class="note' + (n.warn ? ' warn' : '') + '"><h3>' + n.title + '</h3>' + n.paras.map(p => '<p>' + p + '</p>').join('') + '</div>';
+}
+
+function renderStations(w) {
+  let html = ans.map((a, i) => {
+    const o = optOf(a);
+    return '<li><span class="dot"></span><button class="st" data-back="' + i + '"><span class="q">Q' + Q[a.q].n + ' · ' + Q[a.q].title + '</span><span class="a">' + o.short + '</span></button></li>';
+  }).join('');
+  if (w.q) html += '<li class="now"><span class="dot"></span><span class="q">Q' + Q[w.q].n + '</span><span class="a">' + Q[w.q].title + '</span></li>';
+  else html += '<li class="end"><span class="dot"></span><button class="st" data-top="1"><span class="q">Your route</span><span class="a">' + OUT[w.out].name + '</span></button></li>';
+  stationsEl.innerHTML = html;
+  routeEl.classList.toggle('empty', ans.length === 0);
+}
+
+function renderQuestion(id) {
+  const q = Q[id];
+  let html = '<p class="step">Question ' + q.n + ' of up to 4</p><h2 id="head" tabindex="-1">' + q.title + '</h2><div class="opts" role="group" aria-labelledby="head">';
+  html += q.opts.map(o => {
+    const was = prev[id] === o.k;
+    return '<button class="opt" data-q="' + id + '" data-k="' + o.k + '"><span class="r"></span><span><b>' + o.label + '</b>' + (o.hint ? '<small>' + o.hint + '</small>' : '') + (was ? '<small class="was">Your earlier answer</small>' : '') + '</span></button>';
+  }).join('');
+  html += '</div>';
+  html += '<p class="small fit">None of these fits your situation? Email <a href="mailto:' + SUBMIT + '">' + SUBMIT + '</a> directly and describe your data.</p>';
+  html += '<p class="why"><strong>Why we ask.</strong> ' + q.why + '</p>';
+  if (ans.length) html += '<div class="nav"><button class="btn" data-back="' + (ans.length - 1) + '">Back</button><button class="btn" data-restart="1">Start over</button></div>';
+  card.innerHTML = html;
+}
+
+function renderOutcome(id) {
+  const o = OUT[id];
+  let html = '<p class="step res">Your route: ' + o.name + '</p><h2 id="head" tabindex="-1">' + o.title + '</h2><div class="body">';
+  html += o.body.map((p, i) => '<p' + (i === 0 ? ' class="lead"' : '') + '>' + p + '</p>').join('');
+  if (id === 'tcia' && keyOf('q3') === 'pt') html += note(NOTES.pt);
+  if (o.steps) html += '<h3>What happens next</h3><ol class="steps">' + o.steps.map(s => '<li>' + s + '</li>').join('') + '</ol>';
+  if (o.after) html += o.after.map(p => '<p>' + p + '</p>').join('');
+  html += '</div><div class="more"><h3>Read more</h3><ul>' + o.links.map(link).join('') + '</ul></div>';
+  if (o.subject) {
+    html += '<div class="mail"><h3>Your first email</h3><p class="small">Fill in the details below. The email to ' + SUBMIT + ' is drafted as you type, ready to copy.</p><div class="nav"><button class="btn primary" data-draft="1">Go to the details</button></div></div>';
+  }
+  html += '<div class="nav"><button class="btn" data-back="' + (ans.length - 1) + '">Change my last answer</button><button class="btn" data-restart="1">Start over</button></div>';
+  card.innerHTML = html;
+}
+
+function render() {
+  const w = where();
+  renderStations(w);
+  if (w.q) renderQuestion(w.q); else renderOutcome(w.out);
+  renderDraft(w.q ? null : w.out);
+  const alertsEl = document.getElementById('alerts');
+  const al = [];
+  if (!w.q && (w.out === 'derived' || w.out === 'new') && NOTES[keyOf('q4')] && NOTES[keyOf('q4')].warn) al.push(NOTES[keyOf('q4')]);
+  alertsEl.innerHTML = al.map(n => '<div class="al"><h2>' + n.title + '</h2>' + n.paras.map(p => '<p>' + p + '</p>').join('') + '</div>').join('');
+  alertsEl.hidden = al.length === 0;
+  gridEl.classList.toggle('out', !w.q && !!ROUTES[w.out]);
+  gridEl.classList.toggle('end', !w.q && !ROUTES[w.out]);
+  card.classList.remove('in');
+  void card.offsetWidth;
+  card.classList.add('in');
+  if (acted) {
+    const head = document.getElementById('head');
+    if (head) head.focus({ preventScroll: true });
+    if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' });
+  }
+}
+
+const HOME = 'https://imagingdatacommons.github.io/submission-helper/';
+const draftEl = document.getElementById('draft');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plain = s => String(s).replace(/<[^>]+>/g, '');
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+const IDC_V = 'v25';
+const COLLS = '4D-Lung|ACRIN-6698|ACRIN-Contralateral-Breast-MR|ACRIN-FLT-Breast|ACRIN-NSCLC-FDG-PET|Adrenal-ACC-Ki67-Seg|Advanced-MRI-Breast-Lesions|Anti-PD-1_Lung|B-mode-and-CEUS-Liver|BoneMarrowWSI-PediatricLeukemia|Breast-Cancer-Screening-DBT|BREAST-DIAGNOSIS|Breast-MRI-NACT-Pilot|C4KC-KiTS|CATCH|CBIS-DDSM|CC-Radiomics-Phantom|CC-Radiomics-Phantom-2|CC-Radiomics-Phantom-3|CC-Tumor-Heterogeneity|CCDI-MCI|CDDP-EAGLE-1|CGCI-BLGSP|CGCI-HTMCP-CC|CGCI-HTMCP-DLBCL|CGCI-HTMCP-LC|CMB-AML|CMB-BRCA|CMB-CRC|CMB-GEC|CMB-LCA|CMB-MEL|CMB-MML|CMB-OV|CMB-PCA|CMMD|Colorectal-Liver-Metastases|COVID-19-AR|COVID-19-NY-SBU|CPTAC-AML|CPTAC-BRCA|CPTAC-CCRCC|CPTAC-CM|CPTAC-COAD|CPTAC-GBM|CPTAC-HNSCC|CPTAC-LSCC|CPTAC-LUAD|CPTAC-OV|CPTAC-PDA|CPTAC-SAR|CPTAC-STAD|CPTAC-UCEC|CT COLONOGRAPHY|CT Lymph Nodes|CT-Phantom4Radiomics|CT-vs-PET-Ventilation-Imaging|CT4Harmonization-Multicentric|CTpred-Sunitinib-panNET|DRO-Toolkit|Duke-Breast-Cancer-MRI|EA1141|EAY131|FDG-PET-CT-Lesions|GBM-DSC-MRI-DRO|GTEx|HCC-TACE-Seg|HCMI-CMDC|HTAN-HMS|HTAN-OHSU|HTAN-TNP-SARDANA|HTAN-VANDERBILT|HTAN-WUSTL|ICDC-Glioma|ISPY1|ISPY2|LCTSC|LDCT-and-Projection-data|LIDC-IDRI|Lung Phantom|Lung-Fused-CT-Pathology|Lung-PET-CT-Dx|LungCT-Diagnosis|Mediastinal-Lymph-Node-SEG|MIDRC-RICORD-1A|MIDRC-RICORD-1B|MIDRC-RICORD-1C|Mouse-Astrocytoma|Mouse-Mammary|MRI-DIR|NaF PROSTATE|NLM-Visible-Human-Project|NLST|NSCLC Radiogenomics|NSCLC-Radiomics|NSCLC-Radiomics-Genomics|NSCLC-Radiomics-Interobserver1|Pancreas-CT|Pancreatic-CT-CBCT-SEG|PDMR-292921-168-R|PDMR-425362-245-T|PDMR-521955-158-R4|PDMR-833975-119-R|PDMR-997537-175-T|PDMR-BL0293-F563|PDMR-Texture-Analysis|PDXNet|Pediatric-CT-SEG|Pelvic-Reference-Data|Phantom FDA|Prostate Fused-MRI-Pathology|Prostate-3T|Prostate-Anatomical-Edge-Cases|PROSTATE-DIAGNOSIS|PROSTATE-MRI|Prostate-MRI-US-Biopsy|PROSTATEx|Pseudo-PHI-DICOM-Data|PSMA-PET-CT-Lesions|QIBA CT-1C|QIBA-CT-Liver-Phantom|QIN Breast DCE-MRI|QIN LUNG CT|QIN PET Phantom|QIN-BREAST|QIN-BREAST-02|QIN-PROSTATE-Repeatability|QIN-SARCOMA|ReMIND|RIDER Breast MRI|RIDER Lung CT|RIDER Lung PET-CT|RIDER PHANTOM MRI|RIDER PHANTOM PET-CT|RIDER Pilot|RMS-Mutation-Prediction|Soft-tissue-Sarcoma|SPIE-AAPM Lung CT Challenge|Spinal-Multiple-Myeloma-SEG|Spine-Mets-CT-SEG|StageII-Colorectal-CT|TCGA-ACC|TCGA-BLCA|TCGA-BRCA|TCGA-CESC|TCGA-CHOL|TCGA-COAD|TCGA-DLBC|TCGA-ESCA|TCGA-GBM|TCGA-HNSC|TCGA-KICH|TCGA-KIRC|TCGA-KIRP|TCGA-LGG|TCGA-LIHC|TCGA-LUAD|TCGA-LUSC|TCGA-MESO|TCGA-OV|TCGA-PAAD|TCGA-PCPG|TCGA-PRAD|TCGA-READ|TCGA-SARC|TCGA-SKCM|TCGA-STAD|TCGA-TGCT|TCGA-THCA|TCGA-THYM|TCGA-UCEC|TCGA-UCS|TCGA-UVM|UPENN-GBM|UW-CIRP-Mouse-PET-CT-NSCLC|VAREPOP-APOLLO|Vestibular-Schwannoma-MC-RC|Vestibular-Schwannoma-SEG|VICTRE'.split('|');
+const arrOf = x => Array.isArray(x) ? x : [];
+const bareDoi = s => { const t = String(s == null ? '' : s).trim(); const m = t.match(/^(?:(?:https?:\/\/)?(?:dx\.)?doi\.org\/|doi:\s*)(10\.\S+)$/i); return m ? m[1] : t; };
+const isDoi = s => /^10\.\d{4,9}\/\S+$/.test(s);
+const orcidOf = s => String(s == null ? '' : s).trim().replace(/^(https?:\/\/)?(www\.)?orcid\.org\//i, '');
+const F = {
+  me: { label: 'Your name', help: 'Family name, given name, as it would appear among the dataset’s authors. For example: Doe, Jane', sHelp: 'Optional', type: 'text' },
+  inst: { label: 'Your institution', sHelp: 'Optional', type: 'text' },
+  orcid: { label: 'Your ORCID iD', help: 'For example 0000-0002-1825-0097. You can get one free at orcid.org', sHelp: 'Optional. For example 0000-0002-1825-0097', type: 'text' },
+  short: { label: 'Short name for the dataset', help: 'If IDC accepts the dataset, this becomes its name in IDC, and IDC makes the dataset’s ID from it (TCGA-BRCA becomes tcga_brca). Keep it short, use only letters, digits and hyphens, with no spaces, and make it different from existing IDC collection names. Examples in IDC: Prostate-MRI-US-Biopsy, CCG-CUPP, NLSTSeg, BAMF-AIMI-Annotations.', type: 'text' },
+  title: { label: 'Short title for your question', help: 'Used in the subject line', type: 'text' },
+  desc: { label: 'Short description', help: 'Modalities, cancer types, number of subjects, approximate size', type: 'area' },
+  kind: { label: 'What the data is', type: 'radio', opts: ['Annotations or segmentations', 'Measurements or other analysis results'] },
+  colls: { label: 'IDC collections the results apply to', help: 'Search by name and tick each one. The list is of collections in IDC data release ' + IDC_V + '.', type: 'multi', opts: COLLS, other: 'Other', more: { always: true, label: 'Other collections not in the list, or anything to add, such as which part of a collection' } },
+  stage: { label: 'Project stage', type: 'radio', opts: ['Planning', 'Annotating now', 'Done'] },
+  uids: { label: 'Did you record the DICOM UIDs of the images you annotated?', type: 'radio', opts: ['Yes', 'No'] },
+  how: { label: 'How the results were made', type: 'radio', opts: ['Manual', 'Semi-automatic', 'Automatic'] },
+  deid: { label: 'De-identification of the slides', type: 'radio', opts: ['Done, by us or another organization', 'Not yet: we will de-identify them before sending'] },
+  comes: { label: 'What comes with the slides', help: 'Tick all that apply', type: 'check', opts: ['Clinical data tables', 'Other files, such as genomics, code or documents'] },
+  doc: { label: 'Document describing how the dataset was created', type: 'radio', opts: ['Published paper', 'Preprint', 'Technical report or other document', 'Manuscript planned or under review', 'None yet'], more: { when: [0, 1, 2], label: 'DOI, or a link if it has none' } },
+  sample: { label: 'Link to a sample of the data', help: 'Where IDC can download a few cases, to assess how ready the data is', type: 'text' },
+  fmtD: { label: 'Current format', type: 'radio', opts: ['DICOM', 'NIfTI or NRRD', 'Another research format', 'Tables'] },
+  fmtN: { label: 'Current format', type: 'radio', opts: ['DICOM', 'Vendor slide format', 'Another format'] },
+  pubdoi: { label: 'Is the data already published with a DOI?', type: 'radio', opts: ['No', 'Yes'], more: { when: [1], label: 'DOI' } },
+  lic: { label: 'License you intend to use', type: 'radio', opts: ['CC BY 4.0', 'Another license without non-commercial terms, such as CC0', 'A non-commercial license', 'Not decided'], more: { when: [1, 2], label: 'Which license' } },
+  value: { label: 'Evidence of value', help: 'Tick all that apply', type: 'check', opts: ['NCI-funded project', 'Other competitive grant', 'Peer-reviewed publication', 'Annotators’ qualifications', 'Published model performance and quality assurance'], more: { always: true, label: 'Anything else, such as links' } },
+  sname: { label: 'Dataset name', type: 'text' },
+  slink: { label: 'Link or DOI', type: 'text' },
+  slic: { label: 'Its license', type: 'radio', opts: ['CC BY', 'CC0 or another permissive license', 'A non-commercial license', 'Not known'] },
+  swhy: { label: 'Why it is valuable', type: 'area' },
+  stouch: { label: 'Are you in touch with the authors?', type: 'radio', opts: ['Yes', 'No'] },
+  situ: { label: 'Your situation', help: 'What the data is, and what you would like to ask IDC', type: 'area' }
+};
+const ROUTES = {
+  derived: ['me', 'inst', 'orcid', 'short', 'kind', 'desc', 'colls', 'stage', 'uids', 'how', 'doc', 'sample', 'fmtD', 'pubdoi', 'lic', 'value'],
+  new: ['me', 'inst', 'orcid', 'short', 'desc', 'deid', 'comes', 'doc', 'sample', 'fmtN', 'pubdoi', 'lic', 'value'],
+  suggest: ['me', 'inst', 'orcid', 'sname', 'slink', 'slic', 'swhy', 'stouch'],
+  talk: ['me', 'inst', 'orcid', 'title', 'situ']
+};
+const KEY = 'idc-submission-helper';
+let store = {};
+try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (err) { store = {}; }
+let route = null;
+const V = () => (store[route] = store[route] || {});
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (err) { } }
+
+function fieldHTML(id) {
+  const f = F[id], v = V();
+  const hx = route === 'suggest' && f.sHelp ? f.sHelp : f.help;
+  const help = hx ? '<span class="help">' + hx + '</span>' : '';
+  let h = '<div class="f">';
+  if (f.type === 'text' || f.type === 'area') {
+    h += '<label class="lab" for="f-' + id + '">' + f.label + help + '</label>';
+    h += f.type === 'text'
+      ? '<input type="text" id="f-' + id + '" data-f="' + id + '" value="' + esc(v[id]) + '">'
+      : '<textarea id="f-' + id + '" data-f="' + id + '" rows="3">' + esc(v[id]) + '</textarea>';
+  } else if (f.type === 'multi') {
+    const sel = arrOf(v[id]);
+    h += '<label class="lab" for="f-' + id + '-q">' + f.label + help + '</label>';
+    h += '<div class="chips" id="c-' + id + '"></div>';
+    h += '<div class="ms" id="ms-' + id + '"><input type="text" class="msq" id="f-' + id + '-q" placeholder="Type to search ' + f.opts.length + ' collections" autocomplete="off" aria-controls="l-' + id + '" aria-expanded="false">';
+    h += '<div class="msl" id="l-' + id + '" role="group" aria-label="' + esc(f.label) + '" hidden>' + f.opts.map((o, i) =>
+      '<label class="ch"><input type="checkbox" name="' + id + '" id="f-' + id + '-' + i + '" data-f="' + id + '" value="' + esc(o) + '"' + (sel.includes(o) ? ' checked' : '') + '><span>' + esc(o) + '</span></label>').join('') +
+      '<p class="msn" hidden>No collection in the list matches. Tick Other, and name the collection in the box below the list.</p>' +
+      (f.other ? '<label class="ch oth"><input type="checkbox" name="' + id + '" id="f-' + id + '-oth" data-f="' + id + '" value="' + esc(f.other) + '"' + (sel.includes(f.other) ? ' checked' : '') + '><span>' + esc(f.other) + '</span></label>' : '') +
+      '</div></div>';
+    if (f.more) h += '<label class="more" id="m-' + id + '"><span class="help">' + f.more.label + '</span><input type="text" id="f-' + id + '-more" data-f="' + id + '_more" value="' + esc(v[id + '_more']) + '"></label>';
+  } else {
+    const kind = f.type === 'radio' ? 'radio' : 'checkbox';
+    h += '<fieldset><legend class="lab">' + f.label + help + '</legend>';
+    h += f.opts.map((o, i) => {
+      const on = f.type === 'radio' ? v[id] === o : (v[id] || []).includes(o);
+      return '<label class="ch"><input type="' + kind + '" name="' + id + '" id="f-' + id + '-' + i + '" data-f="' + id + '" value="' + esc(o) + '"' + (on ? ' checked' : '') + '><span>' + o + '</span></label>';
+    }).join('');
+    if (f.more) h += '<label class="more" id="m-' + id + '"><span class="help">' + f.more.label + '</span><input type="text" id="f-' + id + '-more" data-f="' + id + '_more" value="' + esc(v[id + '_more']) + '"></label>';
+    h += '</fieldset>';
+  }
+  return h + '<div class="tips" id="t-' + id + '"></div></div>';
+}
+
+function tipsFor() {
+  const v = V(), T = {};
+  const add = (k, html, warn) => { (T[k] = T[k] || []).push('<p class="tip' + (warn ? ' warn' : '') + '">' + html + '</p>'); };
+  const a = id => '<a href="' + L[id][1] + '">' + L[id][0] + '</a>';
+  if (v.stage === 'Planning') add('stage', 'Read ' + a('annot') + ' before you start annotating, and email IDC now.');
+  if (v.uids === 'No') add('uids', 'IDC must know exactly which images each result describes. Say so in your email, and IDC will judge whether the link to the images can be recovered.', true);
+  if (v.deid) add('deid', 'IDC needs documentation of how the slides were de-identified. See ' + a('deid') + '.');
+  if (v.deid && v.deid.startsWith('Not yet')) add('deid', 'De-identify the slides before you send IDC any data, and document how. IDC does not de-identify data or check the results.', true);
+  const comes = arrOf(v.comes);
+  if (comes.includes('Clinical data tables')) add('comes', 'Clinical data must be de-identified, supplied as tables with a data dictionary, and linkable to the images by PatientID. See ' + a('clin') + '.');
+  if (comes.some(c => c.startsWith('Other files'))) add('comes', 'IDC hosts only DICOM. <a href="' + L.tcia[1] + '">TCIA</a> accepts data that is not in DICOM.');
+  if (v.doc === 'Manuscript planned or under review' && keyOf('q4') !== 'p') add('doc', 'We strongly encourage you to post a preprint. The dataset page in IDC can then reference it.');
+  if (v.doc === 'None yet') add('doc', 'IDC strongly prefers a document that describes how the dataset was created, such as a paper, a preprint or a technical report.', true);
+  if (!String(v.sample || '').trim()) add('sample', 'Please include a link where IDC can download a sample of the data, so that IDC can assess how ready it is.');
+  const fk = route === 'derived' ? 'fmtD' : 'fmtN', fmt = v[fk];
+  if (fmt && fmt !== 'DICOM') add(fk, 'IDC converts the data to DICOM, or you convert it with IDC’s guidance. If you want to convert it yourself, read ' + a('dicom') + ' and get in touch first.');
+  if (v.pubdoi === 'Yes') add('pubdoi', 'If the published data is in DICOM, IDC reuses its DOI. If IDC converts the data, IDC creates a record with its own DOI for the DICOM version in the NCI Imaging Data Commons Zenodo community. That record cites your dataset and links to it.');
+  if (v.lic === 'A non-commercial license') add('lic', 'IDC considers non-commercial licenses only in exceptional cases. See ' + a('pub') + '.', true);
+  if (v.lic === 'Not decided') add('lic', 'IDC prefers CC BY 4.0.');
+  if (route === 'new' && (v.value || []).includes('NCI-funded project')) add('value', 'IDC prioritizes NCI-funded driving projects. The email has a line for you to say whether this is one.');
+  if (v.slic === 'A non-commercial license' || v.slic === 'Not known') add('slic', 'IDC considers only datasets with a permissive license.', true);
+  const sh = String(v.short || '').trim();
+  if (sh && !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(sh)) add('short', 'Use only letters, digits and hyphens, with no spaces, for example ' + (route === 'derived' ? 'NLSTSeg' : 'Prostate-MRI-US-Biopsy') + '.');
+  if (sh && COLLS.some(c => norm(c) === norm(sh))) add('short', 'IDC already has a collection with this name. Please choose another.', true);
+  const oc = orcidOf(v.orcid);
+  if (oc && !/^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$/.test(oc)) add('orcid', 'An ORCID iD has the form 0000-0002-1825-0097.');
+  const doiTip = 'Please give the DOI. A DOI starts with “10.”, for example 10.5281/zenodo.12690049.';
+  const dd = bareDoi(v.doc_more);
+  if (dd && (v.doc === 'Published paper' || v.doc === 'Preprint') && !isDoi(dd)) add('doc', doiTip);
+  const pd = bareDoi(v.pubdoi_more);
+  if (pd && v.pubdoi === 'Yes' && !isDoi(pd)) add('pubdoi', doiTip);
+  return T;
+}
+
+function compose() {
+  const v = V();
+  const P = (x, ph) => { const s = String(x == null ? '' : x).trim(); return s || '[' + ph + ']'; };
+  const low = x => (x && /^[A-Z][a-z]/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : (x || ''));
+  const more = k => String(v[k + '_more'] || '').trim();
+  const docLine = () => {
+    if (!v.doc) return '[paper, preprint or report, with DOI or link]';
+    const needs = v.doc === 'Published paper' || v.doc === 'Preprint' || v.doc === 'Technical report or other document';
+    return low(v.doc) + (needs ? ': ' + P(bareDoi(more('doc')), 'DOI') : '');
+  };
+  const fmt = v[route === 'derived' ? 'fmtD' : 'fmtN'];
+  const where = v.pubdoi === 'Yes' ? 'published with DOI ' + P(bareDoi(more('pubdoi')), 'DOI') : v.pubdoi === 'No' ? 'not published yet' : '[published with a DOI, or not published yet]';
+  const licLine = () => {
+    if (!v.lic) return '[license]';
+    if (v.lic === 'CC BY 4.0') return 'CC BY 4.0';
+    if (v.lic === 'Not decided') return 'not decided yet';
+    return P(more('lic'), v.lic === 'A non-commercial license' ? 'non-commercial license' : 'license, such as CC0');
+  };
+  const value = () => [(v.value || []).map(low).join('; '), more('value')].filter(Boolean).join('; ') || '[funding, publications, qualifications]';
+  const release = keyOf('q4') === 'p' ? 'not until our paper is published' : 'as soon as IDC releases it';
+  let subject, intro, lines;
+  if (route === 'derived') {
+    subject = 'IDC contribution: results for images in IDC – ' + P(v.short, 'short name');
+    intro = 'I would like to contribute results for images that are already in IDC.';
+    lines = ['Proposed short name: ' + P(v.short, 'short name'),
+      'What the data is: ' + P(low(F.kind.opts.includes(v.kind) ? v.kind : ''), 'annotations or analysis results'),
+      'Description: ' + P(v.desc, 'modalities, cancer types, number of subjects, approximate size'),
+      'IDC collections it applies to: ' + (() => {
+        const sel = (Array.isArray(v.colls) ? v.colls : [v.colls]).filter(Boolean), oth = sel.includes('Other');
+        const parts = [sel.filter(x => x !== 'Other').join(', ')];
+        parts.push(oth ? 'other: ' + P(more('colls'), 'names of the other collections') : more('colls'));
+        return parts.filter(Boolean).join('; ') || '[collections]';
+      })(),
+      'How the results were made: ' + P(low(v.how), 'manual, semi-automatic or automatic'),
+      'Image UIDs recorded: ' + P(low(v.uids), 'yes or no'),
+      'Project stage: ' + P(low(v.stage), 'planning, annotating now or done')];
+  } else if (route === 'new') {
+    subject = 'IDC contribution: new collection – ' + P(v.short, 'short name');
+    intro = 'I would like to propose a new collection of pathology slides for IDC.';
+    lines = ['Proposed short name: ' + P(v.short, 'short name'),
+      'Description: ' + P(v.desc, 'modalities, cancer types, number of subjects, approximate size'),
+      'De-identification: ' + (v.deid ? (v.deid.startsWith('Done') ? 'done, by us or another organization' : 'to be done before sending') : '[done, or to be done before sending]'),
+      'What comes with the slides: ' + (arrOf(v.comes).map(low).join('; ') || '[clinical data tables, other files, or only the slides]')];
+    if ((v.value || []).includes('NCI-funded project')) lines.push('NCI driving project: [yes or no]');
+  } else if (route === 'suggest') {
+    subject = 'IDC suggestion: existing dataset – ' + (String(v.sname || '').trim() || String(v.slink || '').trim() || '[name or DOI]');
+    intro = 'I would like to suggest an existing public dataset for IDC.';
+    lines = ['Dataset: ' + P(v.sname, 'name'), 'Link or DOI: ' + P(bareDoi(v.slink), 'link or DOI'), 'License: ' + P(low(v.slic), 'license'),
+      'Why it is valuable: ' + P(v.swhy, 'why it is valuable'), 'In touch with the authors: ' + P(low(v.stouch), 'yes or no')];
+  } else {
+    subject = 'IDC contribution question: ' + P(v.title, 'short title');
+    intro = 'I have a question about contributing data to IDC.';
+    lines = ['My situation: ' + P(v.situ, 'what the data is, and what you would like to ask'), '', 'My answers in the IDC submission helper:']
+      .concat(ans.map(a => '- ' + Q[a.q].title + ' ' + plain(optOf(a).label)));
+  }
+  if (route === 'derived' || route === 'new') {
+    lines = lines.concat(['Document describing how the data was created: ' + docLine(),
+      'Sample of the data: ' + P(v.sample, 'link'),
+      'Current format and location: ' + P(fmt, 'format') + '; ' + where,
+      'Public release: ' + release,
+      'License we intend to use: ' + licLine(),
+      'Evidence of value: ' + value()]);
+  }
+  const oid = orcidOf(v.orcid);
+  const sig = route === 'suggest'
+    ? [String(v.me || '').trim(), String(v.inst || '').trim(), oid ? 'ORCID: ' + oid : ''].filter(Boolean)
+    : [P(v.me, 'your name'), P(v.inst, 'your institution'), 'ORCID: ' + P(oid, 'ORCID iD')];
+  const back = HOME + '#a-' + ans.map(a => a.k).join('-');
+  const body = 'Hello IDC team,\n\n' + intro + '\n\n' + lines.join('\n') +
+    '\n\nRoute suggested by the IDC submission helper: ' + OUT[route].name + ' (' + back + ')\n\nBest regards,' + (sig.length ? '\n' + sig.join('\n') : '');
+  return { subject, body };
+}
+
+function update() {
+  if (!route) return;
+  const T = tipsFor(), v = V();
+  ROUTES[route].forEach(id => {
+    const t = document.getElementById('t-' + id);
+    if (t) t.innerHTML = (T[id] || []).join('');
+    const f = F[id], m = document.getElementById('m-' + id);
+    if (m && f.more) m.hidden = !(f.more.always || f.more.when.includes(f.opts.indexOf(v[id])));
+    const cc = document.getElementById('c-' + id);
+    if (cc && f.type === 'multi') cc.innerHTML = arrOf(v[id]).map(n => '<button type="button" class="chip" data-mf="' + id + '" data-unc="' + esc(n) + '" aria-label="Remove ' + esc(n) + '">' + esc(n) + '<span aria-hidden="true">×</span></button>').join('');
+  });
+  const c = compose();
+  document.getElementById('d-subj').textContent = c.subject;
+  document.getElementById('d-body').textContent = c.body;
+  document.getElementById('d-mail').href = 'mailto:' + SUBMIT + '?subject=' + encodeURIComponent(c.subject) + '&body=' + encodeURIComponent(c.body);
+}
+
+function renderDraft(id) {
+  if (!ROUTES[id]) { route = null; draftEl.hidden = true; draftEl.innerHTML = ''; return; }
+  route = id;
+  draftEl.hidden = false;
+  draftEl.innerHTML = '<form class="form" id="dform" novalidate><h2>Details for your first email</h2>' +
+    '<p class="small">' + (id === 'suggest' ? 'All optional. Anything else you leave blank appears in the email in square brackets, for you to fill in or delete.' : 'Please give your name, institution and ORCID iD. The rest is optional. Anything you leave blank appears in the email in square brackets, for you to fill in or delete.') + ' Your answers stay in this browser.</p>' +
+    ROUTES[id].map(fieldHTML).join('') +
+    '<button type="button" class="btn" data-clear="1">Clear these details</button></form>' +
+    '<div class="preview"><h2>Your first email</h2><div class="mailbox">' +
+    '<div class="mrow"><span class="k">To</span><span class="v" id="d-to">' + SUBMIT + '</span><button type="button" class="mini" data-copy="to">Copy</button></div>' +
+    '<div class="mrow"><span class="k">Subject</span><span class="v" id="d-subj"></span><button type="button" class="mini" data-copy="subj">Copy</button></div>' +
+    '<pre id="d-body"></pre></div>' +
+    '<div class="actions"><button type="button" class="btn primary" data-copy="body">Copy message</button><a class="btn" id="d-mail" href="mailto:' + SUBMIT + '">Open in mail app</a></div>' +
+    '<p class="small" id="d-status" aria-live="polite">Open in mail app may not work with webmail. If it does not, copy the message and paste it into a new email to ' + SUBMIT + '.</p></div>';
+  update();
+}
+
+function onField(e) {
+  const t = e.target, k = t && t.dataset && t.dataset.f;
+  if (t && t.classList && t.classList.contains('msq')) { if (e.type === 'input') filterMs(t); return; }
+  if (!k || !route) return;
+  const v = V();
+  if (t.type === 'checkbox') v[k] = Array.from(draftEl.querySelectorAll('input[name="' + k + '"]:checked')).map(x => x.value);
+  else v[k] = t.value;
+  save();
+  update();
+}
+
+function copy(which) {
+  const ids = { to: 'd-to', subj: 'd-subj', body: 'd-body' }, names = { to: 'Address', subj: 'Subject', body: 'Message' };
+  const el = document.getElementById(ids[which]), st = document.getElementById('d-status');
+  const fallback = () => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+    st.textContent = 'Copying was blocked here. The text is selected: press Ctrl+C, or Command+C on a Mac.';
+  };
+  try { navigator.clipboard.writeText(el.textContent).then(() => { st.textContent = names[which] + ' copied.'; }, fallback); } catch (err) { fallback(); }
+}
+
+draftEl.addEventListener('input', onField);
+draftEl.addEventListener('change', onField);
+draftEl.addEventListener('submit', e => e.preventDefault());
+
+function openMs(box, on) {
+  const l = box.querySelector('.msl'), q = box.querySelector('.msq');
+  if (l.hidden === !on) return;
+  l.hidden = !on;
+  q.setAttribute('aria-expanded', on ? 'true' : 'false');
+}
+function filterMs(inp) {
+  const box = inp.closest('.ms'), q = inp.value.trim().toLowerCase(), nq = norm(q);
+  let shown = 0;
+  box.querySelectorAll('.msl .ch:not(.oth)').forEach(l => {
+    const s = l.textContent, ok = !q || s.toLowerCase().includes(q) || (nq !== '' && norm(s).includes(nq));
+    l.hidden = !ok;
+    if (ok) shown++;
+  });
+  box.querySelector('.msn').hidden = shown > 0;
+  openMs(box, true);
+}
+document.addEventListener('focusin', e => { draftEl.querySelectorAll('.ms').forEach(m => openMs(m, m.contains(e.target))); });
+document.addEventListener('pointerdown', e => { draftEl.querySelectorAll('.ms').forEach(m => { if (!m.contains(e.target)) openMs(m, false); }); });
+draftEl.addEventListener('keydown', e => {
+  const m = e.target.closest && e.target.closest('.ms');
+  if (!m) return;
+  if (e.key === 'Escape') { m.querySelector('.msq').focus(); openMs(m, false); }
+  else if (e.key === 'Enter' && e.target.classList.contains('msq')) {
+    e.preventDefault();
+    const vis = Array.from(m.querySelectorAll('.msl .ch:not([hidden]) input'));
+    if (vis.length === 1) vis[0].click();
+  } else if (e.key === 'ArrowDown' && e.target.classList.contains('msq')) {
+    e.preventDefault();
+    openMs(m, true);
+    const first = m.querySelector('.msl .ch:not([hidden]) input');
+    if (first) first.focus();
+  }
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  acted = true;
+  if (b.dataset.q) {
+    const q = b.dataset.q, k = b.dataset.k;
+    prev[q] = k;
+    ans.push({ q, k });
+    go();
+  } else if (b.dataset.back !== undefined) {
+    const i = Number(b.dataset.back);
+    if (ans[i]) prev[ans[i].q] = ans[i].k;
+    ans = ans.slice(0, i);
+    go();
+  } else if (b.dataset.restart) {
+    ans = [];
+    prev = {};
+    go();
+  } else if (b.dataset.top) {
+    card.scrollIntoView({ block: 'start' });
+  } else if (b.dataset.draft) {
+    const fm = document.getElementById('dform');
+    if (fm) fm.scrollIntoView({ block: 'start' });
+    const first = draftEl.querySelector('input, textarea');
+    if (first) first.focus({ preventScroll: true });
+  } else if (b.dataset.copy) {
+    copy(b.dataset.copy);
+  } else if (b.dataset.unc !== undefined) {
+    const id = b.dataset.mf, n = b.dataset.unc, v = V();
+    v[id] = arrOf(v[id]).filter(x => x !== n);
+    draftEl.querySelectorAll('input[name="' + id + '"]').forEach(x => { if (x.value === n) x.checked = false; });
+    save();
+    update();
+  } else if (b.dataset.clear) {
+    store[route] = {};
+    save();
+    renderDraft(route);
+  }
+});
+
+window.addEventListener('hashchange', () => { read(); ans.forEach(a => { prev[a.q] = a.k; }); render(); });
+read();
+ans.forEach(a => { prev[a.q] = a.k; });
+render();
+}
+</script>
+</body>
+</html>
